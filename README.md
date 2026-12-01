@@ -6,7 +6,8 @@ notification on your phone** (Home Assistant app) when something new shows up.
 
 *Nederlands: volg zoekopdrachten van Marktplaats in Home Assistant. Iedereen in huis krijgt een
 eigen scherm in de zijbalk, en een melding op de telefoon zodra er iets nieuws is. Het scherm is
-Nederlandstalig.*
+Nederlandstalig. **[Handleiding (Nederlands)](HANDLEIDING.md)**: gebruik en wat te doen als iets
+niet werkt.*
 
 > **Unofficial.** Not affiliated with or endorsed by Marktplaats or Adevinta. It uses the same
 > search requests as the website, through the open source
@@ -60,28 +61,39 @@ There are two parts, both in this repository:
 Requires Home Assistant OS or Supervised (for the add-on). Running Home Assistant in Docker? See
 [Without add-ons](#without-add-ons).
 
+The buttons below open the right page in your own Home Assistant
+([My Home Assistant](https://my.home-assistant.io/)).
+
 ### 1. The add-on
 
-1. **Settings → Add-ons → Add-on store → ⋮ → Repositories**, add
+[![Add the add-on repository to your Home Assistant.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdestiny1976%2Fha-marktplaats)
+
+1. Click the button, or go to **Settings → Add-ons → Add-on store → ⋮ → Repositories** and add
    `https://github.com/destiny1976/ha-marktplaats`.
 2. Install **Marktplaats search service** and start it. The first install builds the add-on on your
    machine, which can take a few minutes.
 
 ### 2. The integration
 
-With HACS: **HACS → ⋮ → Custom repositories**, add `https://github.com/destiny1976/ha-marktplaats` as
-type **Integration**, install **Marktplaats**, restart Home Assistant.
+[![Open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=destiny1976&repository=ha-marktplaats&category=integration)
+
+With HACS: click the button, or **HACS → ⋮ → Custom repositories** and add
+`https://github.com/destiny1976/ha-marktplaats` as type **Integration**. Install **Marktplaats**,
+restart Home Assistant.
 
 Without HACS: copy `custom_components/marktplaats` to `<config>/custom_components/marktplaats` and
 restart Home Assistant.
 
 ### 3. Set up
 
-**Settings → Devices & services → Add integration → Marktplaats.** The address of the add-on is
-filled in for you. Optionally enter your postcode, used for searches within a distance; everyone can
+[![Add the Marktplaats integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=marktplaats)
+
+Click the button, or **Settings → Devices & services → Add integration → Marktplaats.** The address
+of the add-on is filled in for you. Optionally enter your postcode, used for searches within a distance; everyone can
 change it later in their own profile (👤 in the panel).
 
-**Marktplaats** now appears in the sidebar for every user.
+**Marktplaats** now appears in the sidebar for every user. How to use it, and what to do when
+something does not work: see the [Handleiding](HANDLEIDING.md) (in Dutch).
 
 ### Notifications
 
