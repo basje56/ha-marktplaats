@@ -64,7 +64,11 @@ class MarktplaatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             default_url = url
         else:
             candidates = await _addon_urls(self.hass)
-            default_url = next((u for u in candidates if await _reachable(self.hass, u)), candidates[0])
+            default_url = candidates[0]
+            for candidate in candidates:
+                if await _reachable(self.hass, candidate):
+                    default_url = candidate
+                    break
         return self.async_show_form(
             step_id="user",
             data_schema=vol.Schema({
