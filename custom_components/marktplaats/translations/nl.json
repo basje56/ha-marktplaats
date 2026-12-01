@@ -1,0 +1,21 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Marktplaats-zoekdienst",
+        "description": "Adres van de add-on Marktplaats-zoekdienst (wordt vanzelf ingevuld als die draait). De postcode is voor zoeken op afstand; iedereen kan die later in het eigen profiel aanpassen.",
+        "data": {
+          "url": "Adres",
+          "home_zip": "Postcode (optioneel, bijv. 1234AB)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "De zoekdienst is op dit adres niet bereikbaar. Is de add-on gestart?",
+      "invalid_zip": "Vul een postcode in zoals 1234AB, of laat het leeg."
+    },
+    "abort": {
+      "already_configured": "Marktplaats is al ingesteld."
+    }
+  }
+}

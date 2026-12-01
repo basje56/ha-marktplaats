@@ -1,0 +1,21 @@
+{
+  "domain": "marktplaats",
+  "name": "Marktplaats (unofficial)",
+  "codeowners": [
+    "@destiny1976"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "frontend",
+    "panel_custom"
+  ],
+  "after_dependencies": [
+    "mobile_app"
+  ],
+  "documentation": "https://github.com/destiny1976/ha-marktplaats",
+  "iot_class": "local_polling",
+  "requirements": [],
+  "version": "1.0.0",
+  "issue_tracker": "https://github.com/destiny1976/ha-marktplaats/issues"
+}
