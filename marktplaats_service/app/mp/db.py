@@ -8,7 +8,7 @@ import sqlite3
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 # Older databases are upgraded step by step in Database._init_schema.
 MIGRATIONS = {
     2: ["ALTER TABLE feeds ADD COLUMN total_results INTEGER",
@@ -18,6 +18,9 @@ MIGRATIONS = {
         "UPDATE results SET price_known = CASE WHEN price_text LIKE '€%' OR price_text = 'Gratis' "
         "THEN 1 ELSE 0 END WHERE price_text IS NOT NULL"],
     4: ["ALTER TABLE users ADD COLUMN email TEXT"],
+    5: ["ALTER TABLE searches ADD COLUMN link TEXT",
+        "ALTER TABLE searches ADD COLUMN filters TEXT",
+        "ALTER TABLE feeds ADD COLUMN filters TEXT"],
 }
 
 SCHEMA = """
@@ -50,7 +53,8 @@ CREATE TABLE feeds (
     last_status TEXT,
     last_error TEXT,
     total_results INTEGER,            -- matches at marktplaats.nl, from the last full fetch
-    total_at REAL
+    total_at REAL,
+    filters TEXT                      -- JSON from a Marktplaats search link (see mplink.py)
 );
 
 CREATE TABLE searches (
@@ -67,7 +71,9 @@ CREATE TABLE searches (
     active INTEGER NOT NULL DEFAULT 1,
     baseline_pending INTEGER NOT NULL DEFAULT 1,
     created_at REAL NOT NULL,
-    last_viewed_at REAL
+    last_viewed_at REAL,
+    link TEXT,                        -- pasted Marktplaats search link (NULL = none)
+    filters TEXT                      -- what was read from that link (JSON)
 );
 CREATE INDEX searches_user ON searches(user_id);
 CREATE INDEX searches_feed ON searches(feed_id);

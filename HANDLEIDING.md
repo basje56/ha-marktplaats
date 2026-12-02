@@ -49,6 +49,11 @@ tijd niets vindt, zoekt ook geleidelijk minder vaak.
 
 Tik op **+ Nieuw** en vul in:
 
+- **Marktplaats-zoeklink** (optioneel): zoek op marktplaats.nl met alle filters die je wilt
+  (bijvoorbeeld Auto's › Skoda › Enyaq, bouwjaar, kilometerstand) en plak de link uit de adresbalk.
+  Categorie, merk, model en filters worden overgenomen. Zoekterm en prijs uit de link worden
+  ingevuld als je die velden hieronder leeg laat. Afstand stel je altijd hier in. Met een link met
+  categorie mag de zoekterm leeg blijven.
 - **Zoekterm**: zoals je ook op marktplaats.nl zou zoeken.
 - **Uitsluiten**: woorden die niet in de advertentie mogen staan, gescheiden door komma's. Marktplaats
   sluit alleen het exacte woord uit, dus geef varianten apart op (bijvoorbeeld `kapot, defect`).

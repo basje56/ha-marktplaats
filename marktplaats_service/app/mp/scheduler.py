@@ -142,7 +142,7 @@ class Scheduler:
         mode, since = self.plan_fetch(feed, interval, now)
         spec = FeedSpec(
             query=feed["query"], zip_code=feed["zip_code"], distance_km=feed["distance_km"],
-            price_min=feed["price_min"], price_max=feed["price_max"],
+            price_min=feed["price_min"], price_max=feed["price_max"], filters=feed.get("filters"),
         )
         started = time.monotonic()
         try:

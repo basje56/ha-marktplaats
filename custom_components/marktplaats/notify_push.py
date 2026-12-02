@@ -45,7 +45,7 @@ def message_for(r: dict) -> dict:
     price = r.get("price_text") or ""
     place = r.get("city") or ""
     return {
-        "title": f"Marktplaats: {r.get('search_query', '')}",
+        "title": f"Marktplaats: {r['search_query']}" if r.get("search_query") else "Marktplaats",
         "message": " · ".join(x for x in (r.get("title") or "(zonder titel)", price, place) if x),
         "data": data,
     }

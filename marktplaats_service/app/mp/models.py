@@ -67,3 +67,5 @@ class FeedSpec:
     distance_km: int | None = None
     price_min: int | None = None
     price_max: int | None = None
+    # JSON from a pasted Marktplaats search link (category, filters, ranges), or None.
+    filters: str | None = None

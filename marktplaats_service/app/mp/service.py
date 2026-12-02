@@ -14,12 +14,13 @@ from .config import MAX_FOCUS, Settings
 from .db import Database
 from .fetcher import build_query, clean_exclude_terms
 from .models import Listing
+from .mplink import LinkError, parse_link
 
 ZIP_RE = re.compile(r"^[1-9][0-9]{3}([A-Za-z]{2})?$")
 KINDS = ("focus", "follow")
 SEARCH_FIELDS = (
     "query", "exclude", "price_min", "price_max", "distance_km", "all_nl",
-    "kind", "interval_minutes", "active",
+    "kind", "interval_minutes", "active", "link",
 )
 MAX_PRICE = 10_000_000
 
@@ -202,12 +203,14 @@ class Service:
             self._check_focus_quota(conn, fields, None)
             cur = conn.execute(
                 """INSERT INTO searches (user_id, query, exclude, price_min, price_max,
-                       distance_km, kind, interval_minutes, active, baseline_pending, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
+                       distance_km, kind, interval_minutes, active, baseline_pending, created_at,
+                       link, filters)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)""",
                 (
                     user_id, fields["query"], json.dumps(fields["exclude"]), fields["price_min"],
                     fields["price_max"], fields["distance_km"], fields["kind"],
                     fields["interval_minutes"], int(fields["active"]), self.clock(),
+                    fields["link"], fields["filters"],
                 ),
             )
             search_id = cur.lastrowid
@@ -222,17 +225,18 @@ class Service:
             fields = self._clean_search(user, data, current)
             self._check_focus_quota(conn, fields, search_id)
 
-            relevant = ("query", "exclude", "price_min", "price_max", "distance_km")
+            relevant = ("query", "exclude", "price_min", "price_max", "distance_km", "link")
             changed = any(current[key] != fields[key] for key in relevant)
             reactivated = fields["active"] and not row["active"]
             conn.execute(
                 """UPDATE searches SET query = ?, exclude = ?, price_min = ?, price_max = ?,
-                       distance_km = ?, kind = ?, interval_minutes = ?, active = ?
+                       distance_km = ?, kind = ?, interval_minutes = ?, active = ?, link = ?, filters = ?
                    WHERE id = ?""",
                 (
                     fields["query"], json.dumps(fields["exclude"]), fields["price_min"],
                     fields["price_max"], fields["distance_km"], fields["kind"],
-                    fields["interval_minutes"], int(fields["active"]), search_id,
+                    fields["interval_minutes"], int(fields["active"]),
+                    fields["link"], fields["filters"], search_id,
                 ),
             )
             if changed:
@@ -270,9 +274,26 @@ class Service:
             merged.pop("all_nl", None)
         merged.update({key: data[key] for key in SEARCH_FIELDS if key in data})
 
+        link = str(merged.get("link") or "").strip() or None
+        filters = None
+        if link:
+            try:
+                parsed = parse_link(link)
+            except LinkError as err:
+                raise ValidationError(str(err), "link") from None
+            filters = parsed["filters"]
+            # The form wins; what it leaves empty comes from the link.
+            for key in ("query", "price_min", "price_max"):
+                if merged.get(key) in (None, "") and parsed[key] is not None:
+                    merged[key] = parsed[key]
+            if not (filters["l1"] or filters["l2"] or filters["attr_ids"] or filters["ranges"]):
+                filters = None  # only a text and/or price: the normal search does that
+
         query = re.sub(r"\s+", " ", str(merged.get("query") or "")).strip()
-        if not query or len(query) > 120:
-            raise ValidationError("Vul een zoekterm in (maximaal 120 tekens).", "query")
+        if len(query) > 120 or (not query and not (filters and filters["l1"])):
+            raise ValidationError(
+                "Vul een zoekterm in (maximaal 120 tekens), of plak een link met een categorie.", "query"
+            )
         if query.startswith("-"):
             raise ValidationError("Begin de zoekterm niet met een min; gebruik het veld Uitsluiten.", "query")
 
@@ -318,6 +339,7 @@ class Service:
             "query": query, "exclude": exclude, "price_min": price_min, "price_max": price_max,
             "distance_km": distance_km, "kind": kind, "interval_minutes": interval,
             "active": bool(merged.get("active", True)),
+            "link": link, "filters": json.dumps(filters) if filters else None,
         }
 
     def _check_focus_quota(self, conn: sqlite3.Connection, fields: dict, exclude_id: int | None) -> None:
@@ -346,17 +368,21 @@ class Service:
         ).fetchone()
         query = build_query(row["query"], json.loads(row["exclude"]))
         zip_code = row["home_zip"] if row["distance_km"] is not None else None
-        key = hashlib.sha1(
-            json.dumps([query.casefold(), zip_code, row["distance_km"], row["price_min"], row["price_max"]]).encode()
-        ).hexdigest()
+        filters = row["filters"]
+        parts = [query.casefold(), zip_code, row["distance_km"], row["price_min"], row["price_max"]]
+        if filters:
+            # Without a label: two links with the same filters share one feed (one request).
+            spec = {k: v for k, v in json.loads(filters).items() if k != "label"}
+            parts.append(json.dumps(spec, sort_keys=True))
+        key = hashlib.sha1(json.dumps(parts).encode()).hexdigest()
 
         feed = conn.execute("SELECT id FROM feeds WHERE key = ?", (key,)).fetchone()
         now = self.clock()
         if feed is None:
             cur = conn.execute(
-                """INSERT INTO feeds (key, query, zip_code, distance_km, price_min, price_max, next_due_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (key, query, zip_code, row["distance_km"], row["price_min"], row["price_max"], now),
+                """INSERT INTO feeds (key, query, zip_code, distance_km, price_min, price_max, next_due_at, filters)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (key, query, zip_code, row["distance_km"], row["price_min"], row["price_max"], now, filters),
             )
             feed_id = cur.lastrowid
         else:
@@ -420,6 +446,8 @@ class Service:
         return {
             "id": row["id"],
             "query": row["query"],
+            "link": row["link"],
+            "filters_label": json.loads(row["filters"])["label"] if row["filters"] else None,
             "exclude": json.loads(row["exclude"]),
             "price_min": row["price_min"],
             "price_max": row["price_max"],

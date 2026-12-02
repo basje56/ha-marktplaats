@@ -42,8 +42,10 @@ function store(key, value) {
   try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { /* geen opslag */ }
   return null;
 }
+const title = (s) => s.query || (s.filters_label || 'Zoekopdracht').split(' · ')[0];
 function describe(s) {
   const parts = [];
+  if (s.filters_label) parts.push(s.filters_label);
   if (s.exclude.length) parts.push('−' + s.exclude.join(' −'));
   if (s.price_min != null && s.price_max != null) parts.push(`${euro(s.price_min)}–${euro(s.price_max)}`);
   else if (s.price_min != null) parts.push(`vanaf ${euro(s.price_min)}`);
@@ -345,7 +347,7 @@ class MarktplaatsPanel extends HTMLElement {
         : `${describe(s)}${total}${s.last_check ? ' · ' + ago(s.last_check) : ' · wacht op eerste zoekronde'}`;
       const dot = this.focusState(s);
       return h('li', { class: `search${s.id === st.selected ? ' sel' : ''}${s.active ? '' : ' off'}`, onclick: () => this.show(s.kind, s.id) },
-        h('div', { class: 'row1' }, dot ? h('span', { class: `pulse ${dot}` }) : null, h('div', { class: 'q' }, s.query),
+        h('div', { class: 'row1' }, dot ? h('span', { class: `pulse ${dot}` }) : null, h('div', { class: 'q' }, title(s)),
           s.unseen ? h('span', { class: 'badge' }, cap(s.unseen)) : null,
           h('button', { class: `ghost bell${this.notifyOn(s) ? ' on' : ''}`,
             title: this.notifyOn(s) ? 'Melding op je telefoon staat aan (tik = uit)' : 'Geen melding op je telefoon (tik = aan)',
@@ -376,7 +378,7 @@ class MarktplaatsPanel extends HTMLElement {
         h('div', { class: 'headrow' }, h('span', { class: 'hint' }, `${st.results.length} bewaard`), this.sortControl()));
     }
     if (!s) return h('div', { class: 'head' }, h('span', { class: 'hint' }, 'Kies een zoekopdracht.'));
-    return h('div', { class: 'head' }, back, h('h2', {}, s.query),
+    return h('div', { class: 'head' }, back, h('h2', {}, title(s)),
       h('div', { class: 'hint' }, [describe(s), `${s.visible} getoond`,
         s.total_results == null ? '' : `ca. ${s.total_results.toLocaleString('nl-NL')} bij Marktplaats`].filter(Boolean).join(' · ')),
       s.broad ? h('div', { class: 'hint warn' }, '⚠ Brede zoekopdracht (meer dan 80): kan advertenties missen. Maak hem specifieker.') : null,
@@ -444,8 +446,9 @@ class MarktplaatsPanel extends HTMLElement {
     const cfg = this.state.config || { follow: { min: 30, max: 1440, default: 30 }, focus: { min: 5, max: 60, default: 10 }, max_distance_km: 300, max_focus: 5 };
     const focus = this.state.status?.focus || { used: 0, max: cfg.max_focus };
     const quotaFull = focus.used >= focus.max && !(existing && existing.kind === 'focus' && existing.active);
-    const s = existing || { query: '', exclude: [], price_min: null, price_max: null, distance_km: null,
+    const s = existing || { query: '', link: null, exclude: [], price_min: null, price_max: null, distance_km: null,
       all_nl: true, kind: 'follow', interval_minutes: cfg.follow.default, active: true };
+    const link = h('input', { type: 'text', value: s.link || '', maxlength: 2000, placeholder: 'https://www.marktplaats.nl/l/auto-s/…' });
     const query = h('input', { type: 'text', value: s.query, maxlength: 120, placeholder: 'bijv. racefiets 56cm' });
     const exclude = h('input', { type: 'text', value: s.exclude.join(', '), placeholder: 'elektrisch, kapot, "dames fiets"' });
     const pmin = h('input', { type: 'number', min: 0, value: s.price_min ?? '', placeholder: 'van €' });
@@ -467,12 +470,16 @@ class MarktplaatsPanel extends HTMLElement {
     };
     kinds.forEach((r) => r.addEventListener('change', () => syncKind(true)));
     allNl.addEventListener('change', () => { km.disabled = allNl.checked; });
+    // A new link brings its own search text and price: clear the form so they are taken over.
+    link.addEventListener('change', () => {
+      if (link.value.trim() && link.value.trim() !== (s.link || '')) { query.value = ''; pmin.value = ''; pmax.value = ''; }
+    });
     syncKind(false); km.disabled = allNl.checked;
 
     const save = async () => {
       error.textContent = '';
       const body = {
-        query: query.value, exclude: exclude.value.split(',').map((t) => t.trim()).filter(Boolean),
+        link: link.value.trim(), query: query.value, exclude: exclude.value.split(',').map((t) => t.trim()).filter(Boolean),
         price_min: pmin.value === '' ? null : Number(pmin.value), price_max: pmax.value === '' ? null : Number(pmax.value),
         all_nl: allNl.checked, distance_km: allNl.checked || km.value === '' ? null : Number(km.value),
         kind: kindValue(), interval_minutes: Number(interval.value), active: active.checked,
@@ -485,7 +492,7 @@ class MarktplaatsPanel extends HTMLElement {
       } catch (err) { error.textContent = err.message; }
     };
     const remove = async () => {
-      if (!confirm(`"${existing.query}" en de resultaten verwijderen?`)) return;
+      if (!confirm(`"${title(existing)}" en de resultaten verwijderen?`)) return;
       await this.api('DELETE', `searches/${existing.id}`);
       close();
       if (this.state.selected === existing.id) Object.assign(this.state, { selected: null, results: [] });
@@ -493,6 +500,8 @@ class MarktplaatsPanel extends HTMLElement {
     };
     const zipHint = this.state.me?.home_zip ? `Afstand vanaf ${this.state.me.home_zip}` : 'Stel eerst je postcode in (👤 rechtsboven) om op afstand te zoeken.';
     const close = this.dialog(existing ? 'Zoekopdracht wijzigen' : 'Nieuwe zoekopdracht',
+      h('div', { class: 'field' }, h('label', {}, 'Marktplaats-zoeklink (optioneel)'), link),
+      h('div', { class: 'hint', style: 'margin-bottom:10px' }, 'Zoek op marktplaats.nl met alle filters (merk, model, bouwjaar, km-stand …) en plak de link uit de adresbalk. Zoekterm en prijs hieronder gaan voor; laat ze leeg om die uit de link te nemen. Afstand stel je hier in.'),
       h('div', { class: 'field' }, h('label', {}, 'Zoekterm'), query),
       h('div', { class: 'field' }, h('label', {}, 'Uitsluiten (komma gescheiden, exacte woorden)'), exclude),
       h('div', { class: 'two' }, h('div', { class: 'field' }, h('label', {}, 'Prijs van'), pmin), h('div', { class: 'field' }, h('label', {}, 'Prijs tot'), pmax)),
