@@ -55,6 +55,14 @@ def test_a_plain_text_search_link():
     assert parsed["filters"]["l1"] is None
 
 
+def test_a_saved_search_link_in_a_category():
+    parsed = parse_link("https://www.marktplaats.nl/l/hobby-en-vrije-tijd/q/mercedes+sl+450/"
+                        "#searchInTitleAndDescription:true|asSavedSearch:true")
+    assert parsed["query"] == "mercedes sl 450"
+    assert parsed["filters"]["l1"] == 1099
+    assert parsed["filters"]["label"] == "Hobby en Vrije tijd"
+
+
 def test_unknown_keys_are_shown_not_silently_used():
     parsed = parse_link("https://www.marktplaats.nl/l/auto-s/#q:golf|somethingNew:1")
     assert "genegeerd: somethingNew" in parsed["filters"]["label"]

@@ -25,7 +25,9 @@ MAX_ATTRIBUTES = 30
 MAX_RANGES = 15
 _KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9]{0,40}$")
 # Hash keys of the website that do not change which listings are found.
-_IGNORED_KEYS = {"sortBy", "sortOrder", "Language", "searchInTitleAndDescription", "view", "offeredSince"}
+_IGNORED_KEYS = {
+    "sortBy", "sortOrder", "Language", "searchInTitleAndDescription", "view", "offeredSince", "asSavedSearch",
+}
 
 
 class LinkError(ValueError):

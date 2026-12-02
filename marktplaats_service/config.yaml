@@ -1,5 +1,5 @@
 name: Marktplaats search service
-version: "1.1.0"
+version: "1.1.1"
 slug: marktplaats
 description: Runs your saved Marktplaats searches at a calm pace for the Marktplaats integration (unofficial).
 url: https://github.com/destiny1976/ha-marktplaats

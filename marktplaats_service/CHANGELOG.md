@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Zoeklink: `asSavedSearch` (link van een bewaarde zoekopdracht) is geen filter en wordt niet meer als "genegeerd" getoond.
+
 ## 1.1.0
 
 - Zoeklink: plak bij een zoekopdracht een zoeklink van marktplaats.nl. Categorie, merk, model
