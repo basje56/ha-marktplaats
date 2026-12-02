@@ -39,6 +39,7 @@ def make_listing(listing_id: str, title: str | None = None, **kw) -> Listing:
         city=kw.pop("city", "Utrecht"),
         date=kw.pop("date", "2026-01-05"),
         description=kw.pop("description", None),
+        details=kw.pop("details", None),
     )
 
 

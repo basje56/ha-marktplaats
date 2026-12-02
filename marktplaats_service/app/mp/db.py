@@ -8,7 +8,7 @@ import sqlite3
 from pathlib import Path
 from typing import Iterator
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 # Older databases are upgraded step by step in Database._init_schema.
 MIGRATIONS = {
     2: ["ALTER TABLE feeds ADD COLUMN total_results INTEGER",
@@ -21,6 +21,9 @@ MIGRATIONS = {
     5: ["ALTER TABLE searches ADD COLUMN link TEXT",
         "ALTER TABLE searches ADD COLUMN filters TEXT",
         "ALTER TABLE feeds ADD COLUMN filters TEXT"],
+    6: ["ALTER TABLE results ADD COLUMN details TEXT",
+        "ALTER TABLE results ADD COLUMN price_before REAL",
+        "ALTER TABLE results ADD COLUMN price_dropped_at REAL"],
 }
 
 SCHEMA = """
@@ -97,6 +100,9 @@ CREATE TABLE results (
     first_seen_at REAL NOT NULL,
     seen_at REAL,
     favourite INTEGER NOT NULL DEFAULT 0,
+    details TEXT,                     -- '2021 · 112.812 km · Elektrisch · Automaat'
+    price_before REAL,                -- price before it was lowered (NULL = not lowered)
+    price_dropped_at REAL,            -- when it was last lowered
     UNIQUE (search_id, listing_id)
 );
 CREATE INDEX results_search_state ON results(search_id, state, seen_at);

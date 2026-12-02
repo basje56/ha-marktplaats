@@ -98,6 +98,12 @@ bovenaan staan terwijl je door de advertenties scrolt.
   terugvegen of een andere zoekopdracht kiezen).
 - **Sorteren**: Nieuwste, Prijs laag → hoog of Prijs hoog → laag. Advertenties zonder vaste prijs
   ("Bieden", "Zie omschrijving") staan bij sorteren op prijs onderaan.
+- **Kenmerken**: onder de prijs staan de belangrijkste kenmerken, bij auto's bouwjaar,
+  kilometerstand, brandstof en transmissie (bij andere spullen de staat, zoals "Gebruikt").
+- **Prijs verlaagd**: is een advertentie goedkoper geworden sinds de add-on hem vond, dan staat de
+  oude prijs doorgestreept naast de nieuwe, met hoeveel hij omlaag ging (bijvoorbeeld `↓ € 2.000`).
+  Bij twee verlagingen na elkaar zie je de hele daling. Komt de prijs terug op het oude bedrag,
+  dan verdwijnt de markering.
 - **♥ Favoriet**: blijft bewaard. Alle favorieten staan ook op het tabblad ♥.
 - **🗑 Weggooien**: de advertentie komt voor jou niet meer terug.
 - **Nu zoeken**: zoekt zo snel mogelijk opnieuw. Verzoeken gaan altijd één voor één, dus het kan
@@ -117,6 +123,9 @@ eigen account. Er is niets in te stellen.
 - Elke advertentie wordt maar één keer gemeld, ook als hij bij meerdere zoekopdrachten van jou hoort.
 - Zijn er veel nieuwe tegelijk, dan krijg je er een paar los en één samenvatting.
 - Tik op de melding om het Marktplaats-scherm te openen.
+- **Prijsverlaging van een favoriet**: wordt een advertentie die je als ♥ favoriet hebt bewaard
+  goedkoper, dan krijg je een melding met de nieuwe en de oude prijs. Dit staat altijd aan, ook
+  als het belletje van de zoekopdracht uit staat. Elke nieuwe prijs wordt één keer gemeld.
 
 Home Assistant kijkt elke minuut of er iets nieuws is. Een melding komt dus binnen ongeveer een
 minuut nadat de zoekdienst de advertentie heeft gevonden.

@@ -35,6 +35,9 @@ def test_a_version_1_database_is_upgraded_and_keeps_its_data(tmp_path):
     conn.execute("ALTER TABLE searches DROP COLUMN link")
     conn.execute("ALTER TABLE searches DROP COLUMN filters")
     conn.execute("ALTER TABLE feeds DROP COLUMN filters")
+    conn.execute("ALTER TABLE results DROP COLUMN details")
+    conn.execute("ALTER TABLE results DROP COLUMN price_before")
+    conn.execute("ALTER TABLE results DROP COLUMN price_dropped_at")
     conn.execute("PRAGMA user_version = 1")
     conn.commit()
     conn.close()
@@ -79,6 +82,9 @@ def test_upgrade_to_3_marks_listings_without_a_real_price(tmp_path):
     conn.execute("ALTER TABLE searches DROP COLUMN link")
     conn.execute("ALTER TABLE searches DROP COLUMN filters")
     conn.execute("ALTER TABLE feeds DROP COLUMN filters")
+    conn.execute("ALTER TABLE results DROP COLUMN details")
+    conn.execute("ALTER TABLE results DROP COLUMN price_before")
+    conn.execute("ALTER TABLE results DROP COLUMN price_dropped_at")
     conn.execute("PRAGMA user_version = 2")
     conn.commit()
     conn.close()
@@ -103,6 +109,9 @@ def test_upgrade_to_4_adds_the_profile_email(tmp_path):
     conn.execute("ALTER TABLE searches DROP COLUMN link")
     conn.execute("ALTER TABLE searches DROP COLUMN filters")
     conn.execute("ALTER TABLE feeds DROP COLUMN filters")
+    conn.execute("ALTER TABLE results DROP COLUMN details")
+    conn.execute("ALTER TABLE results DROP COLUMN price_before")
+    conn.execute("ALTER TABLE results DROP COLUMN price_dropped_at")
     conn.execute("PRAGMA user_version = 3")
     conn.commit()
     conn.close()
@@ -122,6 +131,9 @@ def test_upgrade_to_5_adds_the_search_link(tmp_path):
     conn.execute("ALTER TABLE searches DROP COLUMN link")
     conn.execute("ALTER TABLE searches DROP COLUMN filters")
     conn.execute("ALTER TABLE feeds DROP COLUMN filters")
+    conn.execute("ALTER TABLE results DROP COLUMN details")
+    conn.execute("ALTER TABLE results DROP COLUMN price_before")
+    conn.execute("ALTER TABLE results DROP COLUMN price_dropped_at")
     conn.execute("PRAGMA user_version = 4")
     conn.commit()
     conn.close()
@@ -130,3 +142,20 @@ def test_upgrade_to_5_adds_the_search_link(tmp_path):
 
     assert {"link", "filters"} <= columns(path, "searches")
     assert "filters" in columns(path, "feeds")
+
+
+@pytest.mark.skipif(sqlite3.sqlite_version_info < (3, 35), reason="needs ALTER TABLE DROP COLUMN")
+def test_upgrade_to_6_adds_details_and_price_drops(tmp_path):
+    path = tmp_path / "v5.db"
+    Database(path)
+    conn = sqlite3.connect(path)
+    conn.execute("ALTER TABLE results DROP COLUMN details")
+    conn.execute("ALTER TABLE results DROP COLUMN price_before")
+    conn.execute("ALTER TABLE results DROP COLUMN price_dropped_at")
+    conn.execute("PRAGMA user_version = 5")
+    conn.commit()
+    conn.close()
+
+    Database(path)
+
+    assert {"details", "price_before", "price_dropped_at"} <= columns(path, "results")

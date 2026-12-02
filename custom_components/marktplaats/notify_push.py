@@ -3,6 +3,7 @@
 Elke minuut vraagt Home Assistant (thuis) aan de zoekdienst welke focus-zoekopdrachten iets nieuws hebben.
 Dat is verkeer tussen Home Assistant en de zoekdienst (add-on); Marktplaats zelf merkt er niets van.
 Een advertentie wordt per persoon maar één keer gemeld (onthouden in .storage).
+Daarnaast: een melding als de prijs van een favoriet omlaag gaat (één keer per nieuwe prijs).
 """
 from __future__ import annotations
 
@@ -35,6 +36,29 @@ def notify_services(hass: HomeAssistant, user_id: str) -> list[str]:
     return found
 
 
+def euro(amount) -> str:
+    """28944.0 -> '€ 28.944', 99.5 -> '€ 99,50'."""
+    amount = float(amount)
+    if amount == int(amount):
+        return "€ " + f"{int(amount):,}".replace(",", ".")
+    return "€ " + f"{amount:,.2f}".replace(",", "x").replace(".", ",").replace("x", ".")
+
+
+def drop_message_for(r: dict) -> dict:
+    """Melding voor een favoriet die goedkoper werd."""
+    data = {"url": f"/{PANEL_URL_PATH}", "clickAction": f"/{PANEL_URL_PATH}",
+            "group": "marktplaats", "tag": f"mp-drop-{r.get('id')}", "channel": "Marktplaats"}
+    image = r.get("image_url")
+    if isinstance(image, str) and image.startswith("https://"):
+        data["image"] = image
+    price = f"{euro(r['price'])} (was {euro(r['price_before'])})"
+    return {
+        "title": "Marktplaats: prijs verlaagd",
+        "message": " · ".join(x for x in (r.get("title") or "(zonder titel)", price, r.get("city") or "") if x),
+        "data": data,
+    }
+
+
 def message_for(r: dict) -> dict:
     """Melding voor één advertentie. Tikken opent het Marktplaats-scherm."""
     data = {"url": f"/{PANEL_URL_PATH}", "clickAction": f"/{PANEL_URL_PATH}",
@@ -60,11 +84,14 @@ class PushNotifier:
         self._prefs: dict[str, dict[str, bool]] = {}
         # Zoekopdrachten waarvan de bestaande "nieuwe" advertenties al onthouden zijn (geen stortvloed na aanzetten).
         self._base: dict[str, list[int]] = {}
+        # Per persoon: gemelde prijsverlagingen van favorieten, als "resultaat-id:prijs".
+        self._drops: dict[str, list[str]] = {}
         self._unsub = None
 
     async def start(self) -> None:
         data = await self._store.async_load() or {}
         self._seen, self._prefs, self._base = data.get("seen", {}), data.get("prefs", {}), data.get("base", {})
+        self._drops = data.get("drops", {})
         self._unsub = async_track_time_interval(self.hass, self._tick, INTERVAL)
 
     def stop(self) -> None:
@@ -76,13 +103,15 @@ class PushNotifier:
         for user_id, profile_id in list(self.profiles.items()):
             try:
                 changed |= await self._check_user(user_id, profile_id)
+                changed |= await self._check_drops(user_id, profile_id)
             except Exception as err:  # noqa: BLE001 - de zoekdienst even niet bereikbaar mag niets stukmaken
                 _LOGGER.debug("Meldingen voor %s overgeslagen: %s", user_id, err)
         if changed:
             await self._save()
 
     async def _save(self) -> None:
-        await self._store.async_save({"seen": self._seen, "prefs": self._prefs, "base": self._base})
+        await self._store.async_save({"seen": self._seen, "prefs": self._prefs, "base": self._base,
+                                      "drops": self._drops})
 
     @staticmethod
     def enabled(prefs: dict, search: dict) -> bool:
@@ -97,6 +126,30 @@ class PushNotifier:
         if not value and search_id in self._base.get(user_id, []):
             self._base[user_id].remove(search_id)
         await self._save()
+
+    async def _check_drops(self, user_id: str, profile_id: int) -> bool:
+        """Melding als een favoriet goedkoper werd. De eerste keer alleen onthouden wat er al is."""
+        status, body = await self.client.raw("GET", "favourites", None, profile_id)
+        if status != 200:
+            return False
+        dropped = [r for r in json.loads(body)
+                   if r.get("price_before") is not None and r.get("price") is not None]
+        keys = {f"{r['id']}:{r['price']}": r for r in dropped}
+        first_time = user_id not in self._drops
+        known = set(self._drops.get(user_id, []))
+        fresh = [r for key, r in keys.items() if key not in known]
+        if not fresh and not first_time:
+            return False
+        self._drops[user_id] = sorted(known | set(keys))[-KEEP:]
+        if first_time:
+            return True
+        services = notify_services(self.hass, user_id)
+        for service in services:
+            for r in fresh[:MAX_PER_ROUND]:
+                await self.hass.services.async_call("notify", service, drop_message_for(r), blocking=False)
+        if services:
+            _LOGGER.info("%d prijsverlaging(en) gemeld aan %s", min(len(fresh), MAX_PER_ROUND), ", ".join(services))
+        return True
 
     async def _check_user(self, user_id: str, profile_id: int) -> bool:
         first_time = user_id not in self._seen

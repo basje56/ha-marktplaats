@@ -553,7 +553,8 @@ class Service:
             conn.execute(
                 """UPDATE results SET state = 'hidden', favourite = 0, seen_at = COALESCE(seen_at, ?),
                        title = NULL, description = NULL, price = NULL, price_text = NULL,
-                       link = NULL, image_url = NULL, city = NULL
+                       link = NULL, image_url = NULL, city = NULL, details = NULL,
+                       price_before = NULL, price_dropped_at = NULL
                    WHERE id = ?""",
                 (self.clock(), result_id),
             )
@@ -596,6 +597,9 @@ class Service:
             "image_url": row["image_url"],
             "city": row["city"],
             "listing_date": row["listing_date"],
+            "details": row["details"],
+            "price_before": row["price_before"],
+            "price_dropped_at": iso(row["price_dropped_at"]),
             "first_seen_at": iso(row["first_seen_at"]),
             "is_new": row["seen_at"] is None,
             "favourite": bool(row["favourite"]),
@@ -629,20 +633,22 @@ class Service:
                     continue  # wait for a full fetch
                 for listing in listings:
                     existing = conn.execute(
-                        "SELECT id, state FROM results WHERE search_id = ? AND listing_id = ?",
+                        """SELECT id, state, price, price_known, price_before,
+                                  price_dropped_at AS _dropped_at FROM results
+                           WHERE search_id = ? AND listing_id = ?""",
                         (search["id"], listing.id),
                     ).fetchone()
                     if existing is None:
                         conn.execute(
                             """INSERT INTO results (search_id, listing_id, title, description, price,
                                    price_text, price_known, link, image_url, city, listing_date,
-                                   first_seen_at, seen_at)
-                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                   first_seen_at, seen_at, details)
+                               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                             (
                                 search["id"], listing.id, listing.title, listing.description,
                                 listing.price, listing.price_text, int(listing.price_known), listing.link,
                                 listing.image_url, listing.city, listing.date, now,
-                                now if baseline else None,
+                                now if baseline else None, listing.details,
                             ),
                         )
                         if not baseline:
@@ -658,15 +664,37 @@ class Service:
                                     "description": listing.description,
                                 })
                     elif existing["state"] == "visible":
+                        price_before, dropped_at = self._price_change(existing, listing, now)
                         conn.execute(
                             """UPDATE results SET title = ?, price = ?, price_text = ?, price_known = ?,
-                                   image_url = ? WHERE id = ?""",
+                                   image_url = ?, details = COALESCE(?, details),
+                                   price_before = ?, price_dropped_at = ? WHERE id = ?""",
                             (listing.title, listing.price, listing.price_text, int(listing.price_known),
-                             listing.image_url, existing["id"]),
+                             listing.image_url, listing.details, price_before, dropped_at, existing["id"]),
                         )
                 if baseline:
                     conn.execute("UPDATE searches SET baseline_pending = 0 WHERE id = ?", (search["id"],))
         return new_total
+
+    @staticmethod
+    def _price_change(existing: sqlite3.Row, listing: Listing, now: float) -> tuple[float | None, float | None]:
+        """(price_before, price_dropped_at) after a fetch saw ``listing`` again.
+
+        A lower real price marks a drop; ``price_before`` keeps the highest price seen before the
+        drops, so two drops in a row show the whole reduction. Back at (or above) that price, or
+        no real price any more: no longer a drop.
+        """
+        before, dropped_at = existing["price_before"], existing["_dropped_at"]
+        old, new = existing["price"], listing.price
+        if not listing.price_known or new is None:
+            return None, None  # "Bieden", "Zie omschrijving": no amount to compare
+        if not existing["price_known"] or old is None:
+            return before, dropped_at  # nothing to compare with this time
+        if new < old:
+            return (before if before is not None else old), now
+        if before is not None and new >= before:
+            return None, None
+        return before, dropped_at
 
     @staticmethod
     def _already_known(conn, search, listing_id: str) -> bool:
@@ -772,7 +800,8 @@ class Service:
         with self.db.tx() as conn:
             expired = conn.execute(
                 """UPDATE results SET state = 'expired', title = NULL, description = NULL, price = NULL,
-                       price_text = NULL, link = NULL, image_url = NULL, city = NULL
+                       price_text = NULL, link = NULL, image_url = NULL, city = NULL,
+                       details = NULL, price_before = NULL, price_dropped_at = NULL
                    WHERE state = 'visible' AND favourite = 0 AND seen_at IS NOT NULL AND seen_at < ?""",
                 (now - s.seen_expire_days * 86400,),
             ).rowcount

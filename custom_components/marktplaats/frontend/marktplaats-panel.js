@@ -28,6 +28,7 @@ function h(tag, attrs = {}, ...kids) {
 const safeUrl = (url) => (typeof url === 'string' && /^https:\/\//i.test(url) ? url : null);
 const cap = (n) => (n > 99 ? '99+' : String(n));
 const euro = (n) => `€${n}`;
+const money = (n) => `€ ${Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 2 })}`;
 const shortDate = (d) => (d && /^\d{4}-\d\d-\d\d/.test(d) ? `${d.slice(8, 10)}-${d.slice(5, 7)}` : '');
 const time = (iso) => (iso ? new Date(iso).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '');
 function ago(iso) {
@@ -114,6 +115,9 @@ button.danger { color:var(--error-color); }
 .body a { color:inherit; text-decoration:none; }
 .ctitle { font-weight:500; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
 .price { color:var(--primary-color); font-weight:500; margin-top:2px; }
+.price .was { color:var(--secondary-text-color); font-weight:400; text-decoration:line-through; margin-left:6px; }
+.price .drop { color:var(--success-color, #43a047); font-weight:500; margin-left:6px; font-size:12px; }
+.details { font-size:12px; margin-top:2px; }
 .sub { color:var(--secondary-text-color); font-size:12px; margin-top:2px; }
 .acts { display:flex; flex-direction:column; gap:4px; }
 .acts button { font-size:18px; background:none; border:none; cursor:pointer; color:var(--secondary-text-color); padding:4px; }
@@ -401,7 +405,11 @@ class MarktplaatsPanel extends HTMLElement {
       open(image ? h('img', { class: 'thumb', src: image, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('div', { class: 'noimg' }, 'geen foto')),
       h('div', { class: 'body' },
         open(h('div', { class: 'ctitle' }, r.is_new ? h('span', { class: 'dot' }) : null, r.title || '(zonder titel)')),
-        h('div', { class: 'price' }, r.price_text || ''),
+        h('div', { class: 'price' }, r.price_text || '',
+          r.price_before != null ? h('span', { class: 'was', title: 'Eerdere prijs' }, money(r.price_before)) : null,
+          r.price_before != null ? h('span', { class: 'drop', title: r.price_dropped_at ? `Verlaagd ${ago(r.price_dropped_at)}` : 'Verlaagd' },
+            `↓ ${money(r.price_before - r.price)}`) : null),
+        r.details ? h('div', { class: 'details' }, r.details) : null,
         h('div', { class: 'sub' }, [r.city, shortDate(r.listing_date), showSearch ? r.search_query : null].filter(Boolean).join(' · '))),
       h('div', { class: 'acts' },
         h('button', { class: r.favourite ? 'on' : '', title: 'Favoriet', onclick: async () => {

@@ -7,6 +7,29 @@ from typing import Any
 
 DESCRIPTION_LIMIT = 255
 
+# Listing attributes shown under the price, in this order (cars first, then the condition of
+# other things). Marktplaats sends many more; these are the ones that help to compare.
+DETAIL_KEYS = ("constructionYear", "mileage", "fuel", "transmission", "condition")
+DETAIL_MAX = 120
+
+
+def details_from(attributes: Any) -> str | None:
+    """'2021 · 112.812 km · Elektrisch · Automaat' from the listing's attributes."""
+    values: dict[str, str] = {}
+    for item in attributes or []:
+        if isinstance(item, dict) and isinstance(item.get("key"), str) and item.get("value") not in (None, ""):
+            values.setdefault(item["key"], str(item["value"]).strip())
+    parts = []
+    for key in DETAIL_KEYS:
+        value = values.get(key)
+        if not value:
+            continue
+        if key == "mileage" and value.isdigit():
+            value = f"{int(value):,} km".replace(",", ".")
+        parts.append(value)
+    text = " · ".join(parts)
+    return text[:DETAIL_MAX] or None
+
 
 def _price_known(raw: Any, price_text: str | None) -> bool:
     """Is there a real amount (a price, an asking price or 'gratis')?"""
@@ -35,6 +58,7 @@ class Listing:
     city: str | None = None
     date: str | None = None
     description: str | None = None
+    details: str | None = None  # e.g. '2021 · 112.812 km · Elektrisch · Automaat'
 
     @classmethod
     def from_library(cls, raw: Any) -> "Listing":
@@ -55,6 +79,7 @@ class Listing:
             city=raw.location.city if raw.location else None,
             date=raw.date.isoformat() if raw.date else None,
             description=description or None,
+            details=details_from(getattr(raw, "attributes", None)),
         )
 
 
